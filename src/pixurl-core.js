@@ -14,13 +14,21 @@ class PixUrl extends HTMLElement {
   }
 
   static get observedAttributes() {
-    return ['value'];
+    return ['value', 'compact'];
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (name === 'value' && oldValue !== newValue) {
       this.setDataUrl(newValue);
     }
+    if (name === 'compact') {
+      this.render();
+      this.setupListeners();
+    }
+  }
+
+  get isCompact() {
+    return this.hasAttribute('compact');
   }
 
   setDataUrl(url) {
@@ -37,28 +45,27 @@ class PixUrl extends HTMLElement {
 
   render() {
     const { step, dataUrl } = this.state;
+    const isCompact = this.isCompact;
     
     let content = '';
     if (step === 'init') {
       content = `
-        <div class="hero-box" id="start-btn">
-          <div class="icon">✨</div>
-          <h3>Click to Start</h3>
-          <p>Bring your data URL to life!</p>
+        <div class="hero-box ${isCompact ? 'compact' : ''}" id="start-btn">
+          <div class="icon">${isCompact ? '✨' : '✨'}</div>
+          <h3>${isCompact ? 'Add Sprite' : 'Click to Start'}</h3>
+          ${isCompact ? '' : '<p>Bring your data URL to life!</p>'}
         </div>
       `;
     } else if (step === 'choice') {
       content = `
-        <div class="choice-container">
+        <div class="choice-container ${isCompact ? 'compact' : ''}">
           <button class="choice-card" id="choose-import">
             <div class="icon">📸</div>
-            <h4>Import Image</h4>
-            <span>From your device</span>
+            ${isCompact ? '' : '<h4>Import Image</h4><span>From your device</span>'}
           </button>
           <button class="choice-card" id="choose-create">
             <div class="icon">🎨</div>
-            <h4>Create New</h4>
-            <span>64x64 Pixel Editor</span>
+            ${isCompact ? '' : '<h4>Create New</h4><span>64x64 Pixel Editor</span>'}
           </button>
         </div>
         <button class="back-btn" id="go-back">← Back</button>
@@ -70,8 +77,8 @@ class PixUrl extends HTMLElement {
       `;
     } else if (step === 'result') {
       content = `
-        <div class="result-container">
-          <div class="preview-box">
+        <div class="result-container ${isCompact ? 'compact' : ''}">
+          <div class="preview-box ${isCompact ? 'compact' : ''}">
              <img id="preview" src="${dataUrl}" />
           </div>
           <div class="output-section">
@@ -79,10 +86,10 @@ class PixUrl extends HTMLElement {
               <img class="inline-preview" src="${dataUrl}" />
               <textarea id="data-url-output" readonly>${dataUrl}</textarea>
             </div>
-            <div class="actions">
-              <button id="copy-btn">Copy URL</button>
-              <button id="edit-btn" class="secondary">Edit Again</button>
-              <button id="restart-btn" class="outline">Start Over</button>
+            <div class="actions ${isCompact ? 'compact' : ''}">
+              <button id="copy-btn">Copy</button>
+              <button id="edit-btn" class="secondary">Edit</button>
+              <button id="restart-btn" class="outline">Clear</button>
             </div>
           </div>
         </div>
@@ -95,45 +102,47 @@ class PixUrl extends HTMLElement {
           display: block;
           font-family: 'Inter', system-ui, -apple-system, sans-serif;
           background: #fff;
-          border-radius: 32px;
-          padding: 32px;
-          box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+          border-radius: ${isCompact ? '16px' : '32px'};
+          padding: ${isCompact ? '16px' : '32px'};
+          box-shadow: ${isCompact ? '0 4px 12px rgba(0,0,0,0.05)' : '0 20px 50px rgba(0,0,0,0.1)'};
           color: #1d1d1f;
-          max-width: 500px;
+          max-width: ${isCompact ? '100%' : '500px'};
           margin: 0 auto;
           transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .hero-box {
-          border: 4px dashed #E5E5E5;
-          border-radius: 24px;
-          padding: 48px 24px;
+          border: 2px dashed #E5E5E5;
+          border-radius: 16px;
+          padding: 32px 16px;
           text-align: center;
           cursor: pointer;
           transition: all 0.2s;
         }
 
+        .hero-box.compact { padding: 16px; border-width: 1px; }
+
         .hero-box:hover {
           border-color: #3A86FF;
           background: #f8fbff;
-          transform: translateY(-4px);
+          transform: translateY(-2px);
         }
 
-        .icon { font-size: 3rem; margin-bottom: 16px; }
-        h3 { margin: 0; font-size: 1.5rem; color: #1d1d1f; }
+        .icon { font-size: ${isCompact ? '1.5rem' : '3rem'}; margin-bottom: ${isCompact ? '4px' : '16px'}; }
+        h3 { margin: 0; font-size: ${isCompact ? '1rem' : '1.5rem'}; color: #1d1d1f; }
         p { margin: 8px 0 0; color: #86868b; }
 
         .choice-container {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 16px;
+          gap: 12px;
         }
 
         .choice-card {
           background: #F5F5F7;
           border: none;
-          padding: 24px;
-          border-radius: 24px;
+          padding: ${isCompact ? '12px' : '24px'};
+          border-radius: 16px;
           cursor: pointer;
           transition: all 0.2s;
           display: flex;
@@ -141,14 +150,6 @@ class PixUrl extends HTMLElement {
           align-items: center;
           text-align: center;
         }
-
-        .choice-card:hover {
-          background: #E8E8ED;
-          transform: translateY(-4px);
-        }
-
-        .choice-card h4 { margin: 12px 0 4px; }
-        .choice-card span { font-size: 0.8rem; color: #86868b; }
 
         .back-btn {
           background: none;
@@ -156,32 +157,32 @@ class PixUrl extends HTMLElement {
           color: #3A86FF;
           font-weight: 600;
           cursor: pointer;
-          margin-top: 20px;
+          margin-top: 12px;
           width: 100%;
+          font-size: 0.8rem;
         }
 
         .result-container {
           display: flex;
           flex-direction: column;
-          gap: 24px;
+          gap: 16px;
         }
 
         .preview-box {
-          width: 200px;
-          height: 200px;
+          width: ${isCompact ? '100px' : '200px'};
+          height: ${isCompact ? '100px' : '200px'};
           margin: 0 auto;
           background: #f0f0f0;
           background-image: linear-gradient(45deg, #eee 25%, transparent 25%), 
                             linear-gradient(-45deg, #eee 25%, transparent 25%), 
                             linear-gradient(45deg, transparent 75%, #eee 75%), 
                             linear-gradient(-45deg, transparent 75%, #eee 75%);
-          background-size: 20px 20px;
-          border-radius: 20px;
+          background-size: 10px 10px;
+          border-radius: 12px;
           display: flex;
           align-items: center;
           justify-content: center;
           overflow: hidden;
-          box-shadow: inset 0 2px 10px rgba(0,0,0,0.05);
         }
 
         #preview {
@@ -193,71 +194,64 @@ class PixUrl extends HTMLElement {
         .textarea-wrapper {
           position: relative;
           background: #F5F5F7;
-          border-radius: 16px;
-          padding: 12px;
+          border-radius: 12px;
+          padding: 8px;
           display: flex;
           align-items: center;
-          gap: 12px;
-          border: 2px solid transparent;
-          transition: border-color 0.2s;
-        }
-
-        .textarea-wrapper:focus-within {
-          border-color: #3A86FF;
+          gap: 8px;
         }
 
         .inline-preview {
-          width: 40px;
-          height: 40px;
-          border-radius: 8px;
+          width: 32px;
+          height: 32px;
+          border-radius: 6px;
           background: white;
           object-fit: contain;
           image-rendering: pixelated;
           flex-shrink: 0;
-          box-shadow: 0 2px 5px rgba(0,0,0,0.1);
         }
 
         textarea {
           width: 100%;
-          height: 40px;
+          height: 32px;
           border: none;
           background: none;
           font-family: 'SF Mono', monospace;
-          font-size: 0.75rem;
+          font-size: 0.7rem;
           resize: none;
-          padding: 10px 0;
+          padding: 8px 0;
           color: #1d1d1f;
         }
 
-        textarea:focus { outline: none; }
-
         .actions {
           display: grid;
-          grid-template-columns: 2fr 1fr;
-          grid-template-rows: auto auto;
-          gap: 12px;
-          margin-top: 20px;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
         }
+
+        .actions.compact { grid-template-columns: repeat(3, 1fr); }
 
         button {
-          padding: 14px;
-          border-radius: 16px;
+          padding: 10px;
+          border-radius: 12px;
           font-weight: 600;
           cursor: pointer;
-          transition: all 0.2s;
           border: none;
+          font-size: 0.8rem;
         }
 
-        #copy-btn { background: #3A86FF; color: white; grid-column: 1; }
-        #edit-btn { background: #F5F5F7; color: #1d1d1f; grid-column: 2; }
-        #restart-btn { background: #fff; color: #86868b; border: 1px solid #E5E5E5; grid-column: 1 / span 2; }
-
-        button:active { transform: scale(0.98); }
+        #copy-btn { background: #3A86FF; color: white; }
+        #edit-btn { background: #F5F5F7; color: #1d1d1f; }
+        #restart-btn { background: #fff; color: #86868b; border: 1px solid #E5E5E5; }
         
+        .actions.compact #restart-btn { grid-column: auto; }
+        .actions:not(.compact) #restart-btn { grid-column: 1 / span 2; }
+
         #plugin-mount {
           display: flex;
           flex-direction: column;
           align-items: center;
+          width: 100%;
         }
       </style>
       <div class="wizard-container">

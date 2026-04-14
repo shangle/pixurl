@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PixUrl Mock Editor Demo</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: #111;
+            color: #eee;
+            display: flex;
+            height: 100vh;
+        }
+        .sidebar {
+            width: 300px;
+            background: #1d1d1f;
+            border-right: 1px solid #333;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .viewport {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            position: relative;
+        }
+        .grid-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: linear-gradient(#222 1px, transparent 1px), linear-gradient(90deg, #222 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        h2 { font-size: 1rem; margin: 0 0 10px; color: #86868b; text-transform: uppercase; letter-spacing: 1px; }
+        .property { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 0.8rem; font-weight: 600; color: #aaa; }
+        input[type="text"] {
+            background: #000;
+            border: 1px solid #333;
+            padding: 8px;
+            border-radius: 4px;
+            color: #fff;
+            font-family: 'SF Mono', monospace;
+            font-size: 0.8rem;
+        }
+        .sprite-preview-stage {
+            width: 128px;
+            height: 128px;
+            background: #222;
+            border: 2px solid #3A86FF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            image-rendering: pixelated;
+        }
+        .sprite-preview-stage img { max-width: 100%; max-height: 100%; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>Sprite Properties</h2>
+        
+        <div class="property">
+            <label>Name</label>
+            <input type="text" value="hero_idle_01">
+        </div>
+
+        <div class="property">
+            <label>Position</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <input type="text" value="0">
+                <input type="text" value="0">
+            </div>
+        </div>
+
+        <div class="property">
+            <label>Sprite Data (Data URL)</label>
+            <input type="text" id="target-field" placeholder="Paste or use PixUrl below...">
+        </div>
+
+        <div class="property">
+            <label>Asset Helper</label>
+            <!-- PixUrl Embedded Directly -->
+            <pixurl-utility compact id="editor-helper"></pixurl-utility>
+        </div>
+    </div>
+
+    <div class="viewport">
+        <div class="grid-bg"></div>
+        <div class="sprite-preview-stage">
+            <img id="stage-img" src="">
+        </div>
+        <p style="position: absolute; bottom: 20px; color: #555; font-size: 0.8rem;">Game Editor Simulation Mode</p>
+    </div>
+
+    <script src="src/pixurl-core.js"></script>
+    <script src="src/plugins/image-importer.js"></script>
+    <script src="src/plugins/pixel-editor.js"></script>
+    <script>
+        const helper = document.querySelector('#editor-helper');
+        const field = document.querySelector('#target-field');
+        const stageImg = document.querySelector('#stage-img');
+
+        document.addEventListener('image-processed', (e) => {
+            const url = e.detail.dataUrl;
+            field.value = url;
+            stageImg.src = url;
+            // Also update the utility's internal state so they can edit it
+            helper.setDataUrl(url);
+        });
+
+        field.addEventListener('input', (e) => {
+            stageImg.src = e.target.value;
+            helper.setDataUrl(e.target.value);
+        });
+    </script>
+</body>
+</html>

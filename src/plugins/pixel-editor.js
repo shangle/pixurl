@@ -3,10 +3,34 @@ class PixelEditor extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' });
     this.size = 64;
-    this.scale = 8;
+    this.canvasScale = 5; // Display scale
     this.isDrawing = false;
     this.color = '#000000';
     this.tool = 'pencil';
+    this.brushSize = 1;
+    this.sensitivity = 20;
+    
+    // Create offscreen canvas for the actual 64x64 data
+    this.offscreen = document.createElement('canvas');
+    this.offscreen.width = this.size;
+    this.offscreen.height = this.size;
+    this.offCtx = this.offscreen.getContext('2d', { willReadFrequently: true });
+  }
+
+  static get observedAttributes() {
+    return ['initial-value'];
+  }
+
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (name === 'initial-value' && newValue) {
+      const img = new Image();
+      img.onload = () => {
+        this.offCtx.clearRect(0, 0, this.size, this.size);
+        this.offCtx.drawImage(img, 0, 0, this.size, this.size);
+        this.updateDisplay();
+      };
+      img.src = newValue;
+    }
   }
 
   connectedCallback() {
@@ -17,101 +41,124 @@ class PixelEditor extends HTMLElement {
   render() {
     this.shadowRoot.innerHTML = `
       <style>
-        .editor-btn {
-          background: #3A86FF;
-          color: white;
-          padding: 8px 16px;
-          border-radius: 20px;
-          border: none;
-          font-weight: bold;
-          cursor: pointer;
-          font-size: 0.8rem;
-        }
-
-        .modal {
-          display: none;
-          position: fixed;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          background: white;
-          padding: 30px;
-          border-radius: 32px;
-          box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-          z-index: 1000;
-          border: 8px solid #FFBE0B;
-        }
-
-        .overlay {
-          display: none;
-          position: fixed;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          background: rgba(0,0,0,0.5);
-          z-index: 999;
-          backdrop-filter: blur(4px);
+        :host { display: block; width: 100%; }
+        .editor-container {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 16px;
         }
 
         canvas {
-          border: 2px solid #333;
+          border: 2px solid #EEE;
           image-rendering: pixelated;
           cursor: crosshair;
           background: white;
-          background-image: linear-gradient(45deg, #eee 25%, transparent 25%), 
-                            linear-gradient(-45deg, #eee 25%, transparent 25%), 
-                            linear-gradient(45deg, transparent 75%, #eee 75%), 
-                            linear-gradient(-45deg, transparent 75%, #eee 75%);
-          background-size: 16px 16px;
-          background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+          background-image: linear-gradient(45deg, #f0f0f0 25%, transparent 25%), 
+                            linear-gradient(-45deg, #f0f0f0 25%, transparent 25%), 
+                            linear-gradient(45deg, transparent 75%, #f0f0f0 75%), 
+                            linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+          background-size: 10px 10px;
+          border-radius: 8px;
+          max-width: 100%;
         }
 
         .toolbar {
-          margin-top: 15px;
           display: flex;
-          gap: 10px;
-          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
           justify-content: center;
+          background: #F5F5F7;
+          padding: 12px;
+          border-radius: 16px;
+          width: 100%;
+          box-sizing: border-box;
         }
 
+        .tool-group {
+          display: flex;
+          gap: 4px;
+          align-items: center;
+          padding: 0 8px;
+          border-right: 1px solid #DDD;
+        }
+
+        .tool-group:last-child { border-right: none; }
+
         .tool-btn {
-          padding: 8px;
+          width: 36px;
+          height: 36px;
           border-radius: 8px;
-          border: 2px solid #ddd;
+          border: 2px solid transparent;
           background: white;
           cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.2rem;
+          transition: all 0.2s;
         }
 
         .tool-btn.active {
-          border-color: #FF006E;
-          background: #FFF0F5;
+          border-color: #3A86FF;
+          background: #EBF3FF;
         }
 
-        .save-btn {
-          background: #8338EC;
-          color: white;
-          padding: 10px 20px;
-          border-radius: 20px;
-          border: none;
+        .control-item {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          font-size: 0.7rem;
           font-weight: bold;
+          color: #86868b;
+        }
+
+        input[type="range"] { width: 60px; }
+        input[type="color"] { width: 30px; height: 30px; border: none; padding: 0; cursor: pointer; }
+
+        .done-btn {
+          background: #3A86FF;
+          color: white;
+          padding: 12px 24px;
+          border-radius: 12px;
+          border: none;
+          font-weight: 600;
           cursor: pointer;
-          margin-top: 20px;
           width: 100%;
         }
       </style>
-      <button class="editor-btn" id="open-editor">Create New 🎨</button>
-      
-      <div class="overlay" id="overlay"></div>
-      <div class="modal" id="modal">
-        <canvas id="canvas" width="512" height="512"></canvas>
+      <div class="editor-container">
+        <canvas id="canvas" width="320" height="320"></canvas>
+        
         <div class="toolbar">
-          <input type="color" id="color-picker" value="#000000" />
-          <button class="tool-btn active" id="pencil-btn">✏️</button>
-          <button class="tool-btn" id="eraser-btn">🧽</button>
-          <button class="tool-btn" id="clear-btn">🗑️</button>
+          <div class="tool-group">
+            <input type="color" id="color-picker" value="#000000" />
+          </div>
+          
+          <div class="tool-group">
+            <button class="tool-btn active" id="pencil-btn" title="Pencil">✏️</button>
+            <button class="tool-btn" id="eraser-btn" title="Eraser">🧽</button>
+            <button class="tool-btn" id="fill-btn" title="Fill">🪣</button>
+          </div>
+
+          <div class="tool-group">
+            <div class="control-item">
+              <span>Size: <span id="size-val">1</span></span>
+              <input type="range" id="brush-size" min="1" max="8" value="1" />
+            </div>
+          </div>
+
+          <div class="tool-group">
+            <div class="control-item">
+              <span>Sens: <span id="sens-val">20</span></span>
+              <input type="range" id="fill-sens" min="0" max="255" value="20" />
+            </div>
+          </div>
+          
+          <button class="tool-btn" id="clear-btn" title="Clear">🗑️</button>
         </div>
-        <button class="save-btn" id="save-btn">Done! ✨</button>
+
+        <button class="done-btn" id="save-btn">Save & Finish ✨</button>
       </div>
     `;
   }
@@ -119,82 +166,137 @@ class PixelEditor extends HTMLElement {
   setupEditor() {
     const canvas = this.shadowRoot.querySelector('#canvas');
     const ctx = canvas.getContext('2d');
-    const offscreen = document.createElement('canvas');
-    offscreen.width = this.size;
-    offscreen.height = this.size;
-    const offCtx = offscreen.getContext('2d');
-
-    const modal = this.shadowRoot.querySelector('#modal');
-    const overlay = this.shadowRoot.querySelector('#overlay');
-    const openBtn = this.shadowRoot.querySelector('#open-editor');
-    const saveBtn = this.shadowRoot.querySelector('#save-btn');
-
-    openBtn.addEventListener('click', () => {
-      modal.style.display = 'block';
-      overlay.style.display = 'block';
-    });
-
-    overlay.addEventListener('click', () => {
-      modal.style.display = 'none';
-      overlay.style.display = 'none';
-    });
-
-    const draw = (e) => {
-      if (!this.isDrawing) return;
-      const rect = canvas.getBoundingClientRect();
-      const x = Math.floor((e.clientX - rect.left) / this.scale);
-      const y = Math.floor((e.clientY - rect.top) / this.scale);
-
-      if (this.tool === 'pencil') {
-        offCtx.fillStyle = this.color;
-        offCtx.fillRect(x, y, 1, 1);
-      } else {
-        offCtx.clearRect(x, y, 1, 1);
-      }
-      this.updateDisplay(ctx, offscreen);
+    
+    const updateBrushSize = (val) => {
+      this.brushSize = parseInt(val);
+      this.shadowRoot.querySelector('#size-val').textContent = val;
     };
 
-    canvas.addEventListener('mousedown', (e) => { this.isDrawing = true; draw(e); });
-    canvas.addEventListener('mousemove', draw);
-    window.addEventListener('mouseup', () => { this.isDrawing = false; });
+    const updateSens = (val) => {
+      this.sensitivity = parseInt(val);
+      this.shadowRoot.querySelector('#sens-val').textContent = val;
+    };
 
-    this.shadowRoot.querySelector('#pencil-btn').addEventListener('click', (e) => {
-      this.tool = 'pencil';
-      this.updateTools(e.target);
-    });
-    this.shadowRoot.querySelector('#eraser-btn').addEventListener('click', (e) => {
-      this.tool = 'eraser';
-      this.updateTools(e.target);
-    });
-    this.shadowRoot.querySelector('#clear-btn').addEventListener('click', () => {
-      offCtx.clearRect(0, 0, this.size, this.size);
-      this.updateDisplay(ctx, offscreen);
-    });
-    this.shadowRoot.querySelector('#color-picker').addEventListener('input', (e) => {
-      this.color = e.target.value;
+    this.shadowRoot.querySelector('#brush-size').oninput = (e) => updateBrushSize(e.target.value);
+    this.shadowRoot.querySelector('#fill-sens').oninput = (e) => updateSens(e.target.value);
+    this.shadowRoot.querySelector('#color-picker').oninput = (e) => this.color = e.target.value;
+
+    const draw = (e) => {
+      if (!this.isDrawing || this.tool === 'fill') return;
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) / (rect.width / this.size));
+      const y = Math.floor((e.clientY - rect.top) / (rect.height / this.size));
+
+      if (this.tool === 'pencil') {
+        this.offCtx.fillStyle = this.color;
+        this.offCtx.fillRect(x - Math.floor(this.brushSize/2), y - Math.floor(this.brushSize/2), this.brushSize, this.brushSize);
+      } else if (this.tool === 'eraser') {
+        this.offCtx.clearRect(x - Math.floor(this.brushSize/2), y - Math.floor(this.brushSize/2), this.brushSize, this.brushSize);
+      }
+      this.updateDisplay();
+    };
+
+    canvas.onmousedown = (e) => {
+      if (this.tool === 'fill') {
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) / (rect.width / this.size));
+        const y = Math.floor((e.clientY - rect.top) / (rect.height / this.size));
+        this.floodFill(x, y);
+      } else {
+        this.isDrawing = true;
+        draw(e);
+      }
+    };
+    canvas.onmousemove = draw;
+    window.onmouseup = () => this.isDrawing = false;
+
+    // Tool switching
+    const tools = ['pencil', 'eraser', 'fill'];
+    tools.forEach(t => {
+      this.shadowRoot.querySelector(`#${t}-btn`).onclick = (e) => {
+        this.tool = t;
+        this.shadowRoot.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        this.shadowRoot.querySelector(`#${t}-btn`).classList.add('active');
+      };
     });
 
-    saveBtn.addEventListener('click', () => {
-      const dataUrl = offscreen.toDataURL('image/png');
+    this.shadowRoot.querySelector('#clear-btn').onclick = () => {
+      this.offCtx.clearRect(0, 0, this.size, this.size);
+      this.updateDisplay();
+    };
+
+    this.shadowRoot.querySelector('#save-btn').onclick = () => {
+      const dataUrl = this.offscreen.toDataURL('image/png');
       this.dispatchEvent(new CustomEvent('image-processed', {
         detail: { dataUrl },
         bubbles: true,
         composed: true
       }));
-      modal.style.display = 'none';
-      overlay.style.display = 'none';
-    });
+    };
+
+    this.updateDisplay();
   }
 
-  updateDisplay(ctx, offscreen) {
-    ctx.clearRect(0, 0, 512, 512);
+  updateDisplay() {
+    const canvas = this.shadowRoot.querySelector('#canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(offscreen, 0, 0, 512, 512);
+    ctx.drawImage(this.offscreen, 0, 0, canvas.width, canvas.height);
   }
 
-  updateTools(activeBtn) {
-    this.shadowRoot.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
-    activeBtn.classList.add('active');
+  floodFill(startX, startY) {
+    const imageData = this.offCtx.getImageData(0, 0, this.size, this.size);
+    const data = imageData.data;
+    const targetColor = this.getPixel(data, startX, startY);
+    const fillColor = this.hexToRgb(this.color);
+    
+    if (this.colorsMatch(targetColor, [fillColor.r, fillColor.g, fillColor.b, 255], 0)) return;
+
+    const queue = [[startX, startY]];
+    const visited = new Set();
+
+    while (queue.length > 0) {
+      const [x, y] = queue.shift();
+      const key = `${x},${y}`;
+      if (x < 0 || x >= this.size || y < 0 || y >= this.size || visited.has(key)) continue;
+      
+      const currentColor = this.getPixel(data, x, y);
+      if (this.colorsMatch(targetColor, currentColor, this.sensitivity)) {
+        this.setPixel(data, x, y, fillColor.r, fillColor.g, fillColor.b, 255);
+        visited.add(key);
+        queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      }
+    }
+
+    this.offCtx.putImageData(imageData, 0, 0);
+    this.updateDisplay();
+  }
+
+  getPixel(data, x, y) {
+    const i = (y * this.size + x) * 4;
+    return [data[i], data[i+1], data[i+2], data[i+3]];
+  }
+
+  setPixel(data, x, y, r, g, b, a) {
+    const i = (y * this.size + x) * 4;
+    data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = a;
+  }
+
+  colorsMatch(c1, c2, sensitivity) {
+    return Math.abs(c1[0] - c2[0]) <= sensitivity &&
+           Math.abs(c1[1] - c2[1]) <= sensitivity &&
+           Math.abs(c1[2] - c2[2]) <= sensitivity &&
+           Math.abs(c1[3] - c2[3]) <= sensitivity;
+  }
+
+  hexToRgb(hex) {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16),
+      g: parseInt(result[2], 16),
+      b: parseInt(result[3], 16)
+    } : null;
   }
 }
 

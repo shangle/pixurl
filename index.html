@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PixUrl ✨ Data URLs for the AI Age</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>PixUrl <span>✨</span></h1>
+            <p>The tiny, cheerful utility for magic data URLs.</p>
+        </header>
+
+        <main>
+            <pixurl-utility id="pix-utility"></pixurl-utility>
+        </main>
+
+        <footer>
+            <p>Made with 💖 for your next game.</p>
+        </footer>
+    </div>
+
+    <script src="src/pixurl-core.js"></script>
+    <script src="src/plugins/image-importer.js"></script>
+    <script src="src/plugins/pixel-editor.js"></script>
+    <script>
+        const utility = document.querySelector('#pix-utility');
+        
+        // Register Plugins
+        const importer = document.createElement('image-importer');
+        const editor = document.createElement('pixel-editor');
+        
+        utility.registerPlugin(importer);
+        utility.registerPlugin(editor);
+
+        // Listen for processed images
+        document.addEventListener('image-processed', (e) => {
+            utility.setDataUrl(e.detail.dataUrl);
+        });
+    </script>
+</body>
+</html>

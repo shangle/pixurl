@@ -10,6 +10,7 @@ class PixUrl extends HTMLElement {
 
   connectedCallback() {
     this.render();
+    this.setupListeners();
   }
 
   static get observedAttributes() {

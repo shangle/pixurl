@@ -63,6 +63,8 @@ class ImageImporter extends HTMLElement {
 
         <label>Transparency (Alpha)</label>
         <input type="range" id="alpha-range" min="0" max="1" step="0.1" value="1" />
+        
+        <button class="importer-btn" id="confirm-btn" style="margin-top:10px; background:#3A86FF;">Use This Image ✨</button>
       </div>
     `;
   }
@@ -71,6 +73,7 @@ class ImageImporter extends HTMLElement {
     const trigger = this.shadowRoot.querySelector('#import-trigger');
     const input = this.shadowRoot.querySelector('#file-input');
     const filterBox = this.shadowRoot.querySelector('#filter-box');
+    const confirmBtn = this.shadowRoot.querySelector('#confirm-btn');
 
     trigger.addEventListener('click', () => input.click());
 
@@ -78,6 +81,7 @@ class ImageImporter extends HTMLElement {
       const file = e.target.files[0];
       if (file) {
         filterBox.style.display = 'flex';
+        trigger.style.display = 'none';
         this.processImage(file);
       }
     });
@@ -87,6 +91,16 @@ class ImageImporter extends HTMLElement {
         if (this.lastImage) this.applyFilters(this.lastImage);
       });
     });
+
+    confirmBtn.onclick = () => {
+      if (this.currentDataUrl) {
+        this.dispatchEvent(new CustomEvent('image-processed', {
+          detail: { dataUrl: this.currentDataUrl },
+          bubbles: true,
+          composed: true
+        }));
+      }
+    };
   }
 
   processImage(file) {
@@ -138,12 +152,11 @@ class ImageImporter extends HTMLElement {
     const imageData = ctx.getImageData(0, 0, w, h);
     const data = imageData.data;
 
+    // ... (rest of filter logic remains the same)
     if (filter === 'mono') {
       for (let i = 0; i < data.length; i += 4) {
         const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-        data[i] = avg;
-        data[i + 1] = avg;
-        data[i + 2] = avg;
+        data[i] = avg; data[i + 1] = avg; data[i + 2] = avg;
       }
       ctx.putImageData(imageData, 0, 0);
     } else if (filter === 'gb') {
@@ -151,24 +164,11 @@ class ImageImporter extends HTMLElement {
       for (let i = 0; i < data.length; i += 4) {
         const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
         const color = palette[Math.floor(avg / 64)] || palette[3];
-        data[i] = color[0];
-        data[i + 1] = color[1];
-        data[i + 2] = color[2];
+        data[i] = color[0]; data[i + 1] = color[1]; data[i + 2] = color[2];
       }
       ctx.putImageData(imageData, 0, 0);
     } else if (filter === 'nes') {
-      // Approximation of NES palette subset
-      const nesPalette = [
-        [0,0,0], [255,255,255], [0,30,116], [8,16,144], [48,0,136], [68,0,100], [92,0,48], 
-        [84,4,0], [60,24,0], [32,42,0], [8,58,0], [0,64,0], [0,60,0], [0,50,60], 
-        [140,140,140], [0,115,239], [35,59,239], [131,0,243], [191,0,191], [231,0,91], 
-        [219,43,0], [203,79,15], [139,115,0], [0,151,0], [0,171,0], [0,147,59], [0,131,139], 
-        [236,238,236], [76,154,236], [120,124,236], [176,98,236], [228,84,236], [236,88,180], 
-        [236,106,100], [212,136,32], [160,170,0], [116,196,0], [76,208,32], [56,204,108], 
-        [56,180,204], [236,238,236], [168,204,236], [188,188,236], [212,178,236], [236,174,236], 
-        [236,174,212], [236,180,176], [228,196,144], [204,210,120], [180,222,120], [168,226,144], 
-        [152,226,180], [160,214,228]
-      ];
+      const nesPalette = [[0,0,0], [255,255,255], [0,30,116], [8,16,144], [48,0,136], [68,0,100], [92,0,48], [84,4,0], [60,24,0], [32,42,0], [8,58,0], [0,64,0], [0,60,0], [0,50,60], [140,140,140], [0,115,239], [35,59,239], [131,0,243], [191,0,191], [231,0,91], [219,43,0], [203,79,15], [139,115,0], [0,151,0], [0,171,0], [0,147,59], [0,131,139], [236,238,236], [76,154,236], [120,124,236], [176,98,236], [228,84,236], [236,88,180], [236,106,100], [212,136,32], [160,170,0], [116,196,0], [76,208,32], [56,204,108], [56,180,204], [236,238,236], [168,204,236], [188,188,236], [212,178,236], [236,174,236], [236,174,212], [236,180,176], [228,196,144], [204,210,120], [180,222,120], [168,226,144], [152,226,180], [160,214,228]];
       for (let i = 0; i < data.length; i += 4) {
         if(data[i+3] === 0) continue;
         let r = data[i], g = data[i+1], b = data[i+2];
@@ -181,7 +181,6 @@ class ImageImporter extends HTMLElement {
       }
       ctx.putImageData(imageData, 0, 0);
     } else if (filter === 'sega') {
-      // SEGA Master System: 2-bit per channel (0, 85, 170, 255)
       for (let i = 0; i < data.length; i += 4) {
         if(data[i+3] === 0) continue;
         data[i] = Math.round(data[i] / 85) * 85;
@@ -199,9 +198,10 @@ class ImageImporter extends HTMLElement {
       ctx.putImageData(imageData, 0, 0);
     }
 
-    const dataUrl = canvas.toDataURL('image/png');
-    this.dispatchEvent(new CustomEvent('image-processed', {
-      detail: { dataUrl },
+    this.currentDataUrl = canvas.toDataURL('image/png');
+    // Preview in main utility
+    this.dispatchEvent(new CustomEvent('image-preview', {
+      detail: { dataUrl: this.currentDataUrl },
       bubbles: true,
       composed: true
     }));

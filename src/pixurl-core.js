@@ -266,6 +266,13 @@ class PixUrl extends HTMLElement {
          // Pass current image to editor
          plugin.setAttribute('initial-value', this.state.dataUrl);
       }
+      
+      // Handle real-time preview from importer
+      plugin.addEventListener('image-preview', (e) => {
+        this.state.dataUrl = e.detail.dataUrl;
+        // If we are in importing mode, we might want to show a small preview elsewhere or just update internal state
+      });
+
       mount.appendChild(plugin);
     }
   }

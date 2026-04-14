@@ -55,6 +55,8 @@ class ImageImporter extends HTMLElement {
           <option value="none">None</option>
           <option value="pixel">Pixelate</option>
           <option value="gb">GameBoy</option>
+          <option value="nes">NES Classic</option>
+          <option value="sega">SEGA Master System</option>
           <option value="retro">Retro Posterize</option>
           <option value="mono">Grayscale</option>
         </select>
@@ -133,9 +135,10 @@ class ImageImporter extends HTMLElement {
       ctx.drawImage(img, 0, 0, w, h);
     }
 
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const data = imageData.data;
+
     if (filter === 'mono') {
-      const imageData = ctx.getImageData(0, 0, w, h);
-      const data = imageData.data;
       for (let i = 0; i < data.length; i += 4) {
         const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
         data[i] = avg;
@@ -144,8 +147,6 @@ class ImageImporter extends HTMLElement {
       }
       ctx.putImageData(imageData, 0, 0);
     } else if (filter === 'gb') {
-      const imageData = ctx.getImageData(0, 0, w, h);
-      const data = imageData.data;
       const palette = [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]];
       for (let i = 0; i < data.length; i += 4) {
         const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
@@ -155,10 +156,42 @@ class ImageImporter extends HTMLElement {
         data[i + 2] = color[2];
       }
       ctx.putImageData(imageData, 0, 0);
-    } else if (filter === 'retro') {
-      const imageData = ctx.getImageData(0, 0, w, h);
-      const data = imageData.data;
+    } else if (filter === 'nes') {
+      // Approximation of NES palette subset
+      const nesPalette = [
+        [0,0,0], [255,255,255], [0,30,116], [8,16,144], [48,0,136], [68,0,100], [92,0,48], 
+        [84,4,0], [60,24,0], [32,42,0], [8,58,0], [0,64,0], [0,60,0], [0,50,60], 
+        [140,140,140], [0,115,239], [35,59,239], [131,0,243], [191,0,191], [231,0,91], 
+        [219,43,0], [203,79,15], [139,115,0], [0,151,0], [0,171,0], [0,147,59], [0,131,139], 
+        [236,238,236], [76,154,236], [120,124,236], [176,98,236], [228,84,236], [236,88,180], 
+        [236,106,100], [212,136,32], [160,170,0], [116,196,0], [76,208,32], [56,204,108], 
+        [56,180,204], [236,238,236], [168,204,236], [188,188,236], [212,178,236], [236,174,236], 
+        [236,174,212], [236,180,176], [228,196,144], [204,210,120], [180,222,120], [168,226,144], 
+        [152,226,180], [160,214,228]
+      ];
       for (let i = 0; i < data.length; i += 4) {
+        if(data[i+3] === 0) continue;
+        let r = data[i], g = data[i+1], b = data[i+2];
+        let minDist = Infinity, best = nesPalette[0];
+        for(let p of nesPalette) {
+          let dist = Math.pow(p[0]-r,2) + Math.pow(p[1]-g,2) + Math.pow(p[2]-b,2);
+          if(dist < minDist) { minDist = dist; best = p; }
+        }
+        data[i] = best[0]; data[i+1] = best[1]; data[i+2] = best[2];
+      }
+      ctx.putImageData(imageData, 0, 0);
+    } else if (filter === 'sega') {
+      // SEGA Master System: 2-bit per channel (0, 85, 170, 255)
+      for (let i = 0; i < data.length; i += 4) {
+        if(data[i+3] === 0) continue;
+        data[i] = Math.round(data[i] / 85) * 85;
+        data[i+1] = Math.round(data[i+1] / 85) * 85;
+        data[i+2] = Math.round(data[i+2] / 85) * 85;
+      }
+      ctx.putImageData(imageData, 0, 0);
+    } else if (filter === 'retro') {
+      for (let i = 0; i < data.length; i += 4) {
+        if(data[i+3] === 0) continue;
         data[i] = Math.round(data[i] / 64) * 64;
         data[i+1] = Math.round(data[i+1] / 64) * 64;
         data[i+2] = Math.round(data[i+2] / 64) * 64;

@@ -729,12 +729,18 @@ class PixelEditor extends HTMLElement {
   }
 
   updateUI() {
-    this.shadowRoot.querySelector('#undo-btn').disabled = this.state.historyPointer <= 0;
-    this.shadowRoot.querySelector('#redo-btn').disabled = this.state.historyPointer >= this.state.history.length - 1;
-    this.shadowRoot.querySelector('#del-frame-btn').disabled = this.state.frames.length <= 1;
+    const undoBtn = this.shadowRoot.querySelector('#undo-btn');
+    const redoBtn = this.shadowRoot.querySelector('#redo-btn');
+    const delBtn = this.shadowRoot.querySelector('#del-frame-btn');
+    const framesList = this.shadowRoot.querySelector('#frames-list');
 
-    const list = this.shadowRoot.querySelector('#frames-list');
-    list.innerHTML = '';
+    if (undoBtn) undoBtn.disabled = this.state.historyPointer <= 0;
+    if (redoBtn) redoBtn.disabled = this.state.historyPointer >= this.state.history.length - 1;
+    if (delBtn) delBtn.disabled = this.state.frames.length <= 1;
+
+    if (!framesList) return;
+
+    framesList.innerHTML = '';
     this.state.frames.forEach((f, i) => {
       const oc = document.createElement('canvas');
       oc.width = this.size; oc.height = this.size;
@@ -747,7 +753,7 @@ class PixelEditor extends HTMLElement {
         this.updateUI();
         this.updateDisplay();
       };
-      list.appendChild(oc);
+      framesList.appendChild(oc);
     });
   }
 
